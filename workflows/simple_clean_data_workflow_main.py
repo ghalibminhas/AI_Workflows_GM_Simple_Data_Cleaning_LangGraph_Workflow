@@ -67,12 +67,13 @@ def reasoning_node(state: DataState) -> DataState:
     """Use LLM to decide whether to clean missing values or remove outliers."""
     prompt = (
         "You are a data science assistant. "
-        "Given this dataset summary, decide which single action is most appropriate: "
-        "'clean_missing', 'remove_outliers', or 'both'.\n\n"
+        "Given this dataset summary, decide which action is most appropriate: "
+        "[clean_missing, remove_outliers, both].\n\n"
         f"{state['summary']}\n\n"
-        "Respond only with one of: clean_missing, remove_outliers, both."
+        "Respond only with one of: [clean_missing, remove_outliers, both]."
     )
-    decision = llm.invoke(prompt).content.strip().lower()
+    # Strip brackets too, in case the LLM copies the list format, e.g. "[both]"
+    decision = llm.invoke(prompt).content.strip(" \n[]").lower()
     if decision not in ["clean_missing", "remove_outliers", "both"]:
         decision = "none"
     state["action"] = decision
@@ -105,6 +106,12 @@ def remove_outliers(state: DataState) -> DataState:
     return state
 
 
+def handle_missing_and_outliers(state: DataState) -> DataState:
+    """Fill missing numeric values with the mean, then remove outliers using IQR method."""
+    state = handle_missing_values(state)
+    return remove_outliers(state)
+
+
 def describe_data(state: DataState) -> DataState:
     """Describe numeric columns after any cleaning."""
     state["summary"] = state["df"].describe().to_string()
@@ -125,6 +132,7 @@ def route_action(state: DataState) -> str:
     mapping = {
         "clean_missing": "handle_missing_values",
         "remove_outliers": "remove_outliers",
+        "both": "handle_missing_and_outliers",
         "none": "describe_data",
     }
     return mapping.get(state["action"], "describe_data")
@@ -141,6 +149,7 @@ workflow.add_node("summarize_data", summarize_data)
 workflow.add_node("reasoning_node", reasoning_node)
 workflow.add_node("handle_missing_values", handle_missing_values)
 workflow.add_node("remove_outliers", remove_outliers)
+workflow.add_node("handle_missing_and_outliers", handle_missing_and_outliers)
 workflow.add_node("describe_data", describe_data)
 workflow.add_node("output_results", output_results)
 
@@ -150,10 +159,12 @@ workflow.add_edge("summarize_data", "reasoning_node")
 workflow.add_conditional_edges("reasoning_node", route_action, {
     "handle_missing_values": "handle_missing_values",
     "remove_outliers": "remove_outliers",
+    "handle_missing_and_outliers": "handle_missing_and_outliers",
     "describe_data": "describe_data",
 })
 workflow.add_edge("handle_missing_values", "describe_data")
 workflow.add_edge("remove_outliers", "describe_data")
+workflow.add_edge("handle_missing_and_outliers", "describe_data")
 workflow.add_edge("describe_data", "output_results")
 workflow.add_edge("output_results", END)
 
@@ -184,7 +195,7 @@ if __name__ == "__main__":
     save_graph_visualization()
     
     # Run the workflow
-    csv_path = str(PROJECT_ROOT / "data" / "missing.csv")
+    csv_path = str(PROJECT_ROOT / "data" / "missing_and_outliers.csv")
     init_state: DataState = {
         "csv_path": csv_path,
         "df": None,
