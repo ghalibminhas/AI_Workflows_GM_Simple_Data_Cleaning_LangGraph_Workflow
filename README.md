@@ -42,9 +42,9 @@ The workflow follows these steps:
 
 4. **Set up your OpenAI API key**:
    ```powershell
-   copy .env.example .env
+   New-Item .env -ItemType File
    ```
-   Then edit `.env` and add your OpenAI API key: `OPENAI_API_KEY=sk-your-key-here`
+   Then open `.env` and add your OpenAI API key: `OPENAI_API_KEY=sk-your-key-here`
 
 ### macOS/Linux
 
@@ -60,9 +60,9 @@ The workflow follows these steps:
 
 3. **Set up your OpenAI API key**:
    ```bash
-   cp .env.example .env
+   touch .env
    ```
-   Then edit `.env` and add your OpenAI API key: `OPENAI_API_KEY=sk-your-key-here`
+   Then open `.env` and add your OpenAI API key: `OPENAI_API_KEY=sk-your-key-here`
 
 ## Running the Example
 
@@ -84,7 +84,7 @@ The workflow will:
 .
 ├── README.md
 ├── pyproject.toml
-├── .env.example
+├── .env                         # Your API key (create this yourself; not in git)
 ├── .gitignore
 │
 ├── data/
